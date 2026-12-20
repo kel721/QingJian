@@ -4,6 +4,11 @@
 <h1 align="center">轻笺 · QingJian</h1>
 <p align="center">Windows 桌面便签 · 今日清单 · 事件提醒 · 专注倒计时</p>
 <p align="center">v1.5.1 · 数据保存在本机 · <a href="LICENSE">非商业用途免费</a></p>
+<p align="center">
+  <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.1/QingJian_1.5.1_x64-setup.exe">下载 Windows x64 安装包（1.55 MiB）</a></strong>
+  · <a href="https://github.com/kel721/QingJian/releases/latest">版本说明与文件校验</a>
+  · <a href="https://github.com/kel721/QingJian/releases">所有版本</a>
+</p>
 
 按 `Alt + Shift + N` 唤起轻笺，输入「明天下午三点去看展」，回车即可创建提醒。按 `Esc` 收起后，桌面上的纸飞机会显示今天还有几件事没做完。无需注册账号。
 
@@ -18,6 +23,10 @@
 | [![在任务和随记中搜索摄影集](docs/screenshots/search.png)](docs/screenshots/search.png) | [![按日期查找过往记录](docs/screenshots/calendar.png)](docs/screenshots/calendar.png) | [![四种主题、透明度和停靠设置](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
 
 截图来自 v1.5.1 浏览器预览，使用示例数据。点击图片可查看大图。
+
+## 安装与升级
+
+下载上方的 Windows x64 安装包，运行 `QingJian_1.5.1_x64-setup.exe` 并按向导安装。若已安装旧版，请先从系统托盘退出轻笺。安装包未做代码签名，可在 [v1.5.1 发布页](https://github.com/kel721/QingJian/releases/tag/v1.5.1) 核对 SHA-256。
 
 ## 从源码运行
 
