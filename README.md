@@ -2,15 +2,15 @@
   <img src="src-tauri/icons/128x128.png" width="80" height="80" alt="轻笺纸飞机图标">
 </p>
 <h1 align="center">轻笺 · QingJian</h1>
-<p align="center">Windows 桌面便签 · 今日清单 · 事件提醒 · 专注倒计时</p>
-<p align="center">v1.5.1 · 数据保存在本机 · <a href="LICENSE">非商业用途免费</a></p>
+<p align="center">Windows 和 macOS 桌面便签 · 今日清单 · 事件提醒 · 专注倒计时</p>
+<p align="center">v1.5.2 · 数据保存在本机 · <a href="LICENSE">非商业用途免费</a></p>
 <p align="center">
-  <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.1/QingJian_1.5.1_x64-setup.exe">下载 Windows x64 安装包（1.55 MiB）</a></strong>
-  · <a href="https://github.com/kel721/QingJian/releases/latest">版本说明与文件校验</a>
-  · <a href="https://github.com/kel721/QingJian/releases">所有版本</a>
+  <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.2/QingJian_1.5.2_macOS_universal.dmg">下载 Mac 通用版（4.35 MiB）</a></strong>
+  · <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.2/QingJian_1.5.2_x64-setup.exe">下载 Windows x64 版（1.56 MiB）</a></strong>
+  · <a href="https://github.com/kel721/QingJian/releases/tag/v1.5.2">版本说明与文件校验</a>
 </p>
 
-按 `Alt + Shift + N` 唤起轻笺，输入「明天下午三点去看展」，回车即可创建提醒。按 `Esc` 收起后，桌面上的纸飞机会显示今天还有几件事没做完。无需注册账号。
+在 Mac 上按 `⌥ ⇧ N`，在 Windows 上按 `Alt + Shift + N` 唤起轻笺。输入「明天下午三点去看展」，回车即可创建提醒。按 `Esc` 收起后，桌面上的纸飞机会显示今天还有几件事没做完。无需注册账号。
 
 ## 界面预览
 
@@ -26,11 +26,22 @@
 
 ## 安装与升级
 
-下载上方的 Windows x64 安装包，运行 `QingJian_1.5.1_x64-setup.exe` 并按向导安装。若已安装旧版，请先从系统托盘退出轻笺。安装包未做代码签名，可在 [v1.5.1 发布页](https://github.com/kel721/QingJian/releases/tag/v1.5.1) 核对 SHA-256。
+### macOS 13.3 及以上
+
+Apple 芯片和 Intel Mac 使用同一个安装包，无需通过 Mac App Store 下载。
+
+1. 下载并打开 `QingJian_1.5.2_macOS_universal.dmg`，把「轻笺」拖到「应用程序」文件夹。
+2. 推出磁盘映像，从「应用程序」启动轻笺。需要登录时自动启动的话，安装完成后再在偏好设置里开启。
+
+**首次打开提醒**　Mac 版仅使用临时签名，未使用 Developer ID 签名，也未经 Apple 公证。若 macOS 提示无法验证开发者，请先核对[发布页的 SHA-256](https://github.com/kel721/QingJian/releases/tag/v1.5.2)。只有确认来源可信且文件完整，才可按 [Apple 的说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」中选择「仍要打开」。如果系统报告文件损坏或包含恶意软件，请停止安装。
+
+### Windows x64
+
+运行 `QingJian_1.5.2_x64-setup.exe` 并按向导安装。若已安装旧版，请先从系统托盘退出轻笺。安装包未做代码签名，可在 [v1.5.2 发布页](https://github.com/kel721/QingJian/releases/tag/v1.5.2) 核对 SHA-256。
 
 ## 从源码运行
 
-轻笺使用 Tauri 2、React、TypeScript、Tailwind CSS 和 Framer Motion。在 Windows 上准备好 Git、Node.js、pnpm 和 Rust，按 [Tauri 的 Windows 环境说明](https://v2.tauri.app/start/prerequisites/#windows) 安装 C++ 生成工具与 WebView2。
+轻笺使用 Tauri 2、React、TypeScript、Tailwind CSS 和 Framer Motion。准备好 Git、Node.js 24、pnpm 11 和 Rust 稳定版。按 [Tauri 环境说明](https://v2.tauri.app/start/prerequisites/) 在 Mac 上安装 Xcode 命令行工具，或在 Windows 上安装 C++ 生成工具与 WebView2。
 
 ```powershell
 git clone https://github.com/kel721/QingJian.git
@@ -39,14 +50,23 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-如需生成安装包，请在项目根目录运行 `pnpm tauri build --bundles nsis`。生成的 Windows 安装程序位于 `src-tauri/target/release/bundle/nsis/`。
+在 Windows 上运行 `pnpm tauri build --bundles nsis`，生成的安装程序位于 `src-tauri/target/release/bundle/nsis/`。
+
+在 Mac 上运行以下命令可生成通用版安装包，输出目录为 `src-tauri/target/universal-apple-darwin/release/bundle/dmg/`。
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+pnpm tauri build --target universal-apple-darwin
+```
+
+也可在 [GitHub Actions](https://github.com/kel721/QingJian/actions/workflows/macos.yml) 手动运行构建。工作流检查磁盘映像、签名和两种架构，并在 Apple 芯片和 Intel 构建机上分别验证主窗口启动。安装包保存在该次运行的 Artifacts 中。
 
 ## 使用技巧
 
-- **唤起和收起**　单击桌面浮标或系统托盘图标，或按 `Alt + Shift + N`。点图钉固定常驻，按 `Esc` 收起。快捷键和停靠位置可在偏好设置中调整。
+- **唤起和收起**　单击桌面浮标，或用 Mac 菜单栏、Windows 系统托盘里的轻笺图标。点图钉固定常驻，按 `Esc` 收起。快捷键和停靠位置可在偏好设置中调整，Mac 上按 `⌘ ,` 可直接打开偏好设置。
 - **今日**　输入任务后按 `Enter` 添加，`Shift + Enter` 换行。双击任务编辑，拖动序号排序，也可选中拖动按钮后用上下方向键调整。任务勾选后保留在原位。随记默认折叠，收起时可见首行。
 - **批量添加**　在空输入框粘贴多行清单，今日会逐行识别任务、单次事件和重复提醒。`- [x]` 标记的条目按已完成任务保存，不设置提醒。可在 5 秒内撤销整批添加。在历史日期补记时仅保存任务。
-- **历史记录**　按 `Ctrl + F` 或点右上角的历史记录图标，搜索全部日期的任务和随记。列表每次加载 30 天，向下滚动可继续查看。点「日历」可按年月查找，带圆点的日期存有记录。切换日期时分别保留尚未提交的任务草稿，退出应用后草稿清空。
+- **历史记录**　按 `⌘ F`（Mac）或 `Ctrl + F`（Windows），或点右上角的历史记录图标，搜索全部日期的任务和随记。列表每次加载 30 天，向下滚动可继续查看。点「日历」可按年月查找，带圆点的日期存有记录。切换日期时分别保留尚未提交的任务草稿，退出应用后草稿清空。
 - **时间识别**　输入 `15:00 开会` 会给今日任务加上提醒。如果只写了时刻且该时刻已过，预览会标明明天。输入 `明天下午3点体检`、`工作日 17:30 写日报`，会在提醒页创建对应事项。点击识别结果旁的 × 可以保留原文。
 - **提醒**　支持每天、工作日、每周和单次。在提醒页输入 `一个半小时后出门` 默认创建单次提醒。选择「每周」，点选一个或多个星期，再设定时间。下方会显示下次提醒的日期和时间。点已选的星期可以取消选择。也可以直接输入 `每周三下午 3 点开会` 或 `每周二、周四 09:30 跑步`。只写 `周三` 时仍按单次日期处理。新建周期提醒时，已过去的分钟不会立即补响。
 - **到点处理**　可在提醒浮卡上标记完成、推迟 10 分钟或关闭。定时提醒需要桌面端运行。删除任务或事件后可在 5 秒内撤销最近一次删除。
@@ -58,7 +78,7 @@ pnpm tauri dev
 
 ## 后台运行
 
-Windows 桌面浮标使用原生透明窗口绘制。点纸飞机展开主窗口，拖动可移动。角标显示今日待办数。提醒页、专注页和偏好设置的界面代码按需加载。离开专注页后表盘停止渲染，后台计时继续。
+Mac 桌面浮标使用系统 WebKit，Windows 浮标使用原生透明窗口绘制。点纸飞机展开主窗口，拖动可移动。角标显示今日待办数。提醒页、专注页和偏好设置的界面代码按需加载。离开专注页后表盘停止渲染，后台计时继续。
 
 主窗口收起后，轻笺会暂停界面刷新。连续隐藏约 5 分钟后，随记和其他编辑保存成功时，轻笺会保留当前日期、页面和输入草稿，并释放主窗口的 WebView。下次展开时重新创建窗口。后台计时、到点提醒和跨天待办角标继续运行。
 
