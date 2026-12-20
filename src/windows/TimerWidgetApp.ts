@@ -1,7 +1,6 @@
 import { formatCountdown } from "../lib/dates";
 import { sound } from "../lib/sound";
 import {
-  apiBeginWindowDrag,
   apiGetSettings,
   apiGetTimerState,
   apiOpenMainToTab,
@@ -10,6 +9,7 @@ import {
   apiTimerStart,
   onTauriEvent,
 } from "../lib/tauri";
+import { startWindowDrag } from "../lib/windowDrag";
 import type { AppSettings, TimerSnapshot } from "../types";
 import "./timerWidget.css";
 
@@ -42,24 +42,16 @@ export function mountTimerWidget(root: HTMLElement) {
   const clock = panel.querySelector("span")!;
   const ring = panel.querySelector("circle")!;
 
-  let origin: PointerEvent | null = null;
+  let dragged = false;
   panel.onpointerdown = (event) => {
-    if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest("button"))
-      return;
-    panel.setPointerCapture(event.pointerId);
-    origin = event;
-  };
-  panel.onpointermove = (event) => {
-    if (origin?.pointerId !== event.pointerId || !(event.buttons & 1)) return;
-    if (Math.hypot(event.clientX - origin.clientX, event.clientY - origin.clientY) < 4) return;
-    origin = null;
-    void apiBeginWindowDrag("timer");
-  };
-  panel.onlostpointercapture = () => {
-    origin = null;
+    if ((event.target as Element).closest("button")) return;
+    dragged = false;
+    startWindowDrag("timer", panel, event, () => {
+      dragged = true;
+    });
   };
   panel.ondblclick = (event) => {
-    if (!(event.target as Element).closest("button")) void apiOpenMainToTab("timer");
+    if (!dragged && !(event.target as Element).closest("button")) void apiOpenMainToTab("timer");
   };
   open.onclick = () => void apiOpenMainToTab("timer");
   hide.onclick = () => void apiTimerSetWidgetVisible(false);

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Check, Monitor, Pause, PencilLine, Play, RotateCcw, X } from "lucide-react";
 import { formatCountdown } from "../lib/dates";
 import { useMainSessionState } from "../lib/mainSession";
+import { isComposingKey } from "../lib/shortcuts";
 import { sound } from "../lib/sound";
 import type { TimerSnapshot } from "../types";
 import "./timer.css";
@@ -169,7 +170,7 @@ export function TimerView({
         <form
           className="qj-duration-editor"
           onKeyDown={(e) => {
-            if (e.key === "Escape") {
+            if (e.key === "Escape" && !isComposingKey(e.nativeEvent)) {
               e.stopPropagation();
               setCustom(null);
               requestAnimationFrame(() => customButton.current?.focus());
@@ -214,7 +215,7 @@ export function TimerView({
           onKeyDown={(e) => {
             if (
               e.key === "Enter" &&
-              !e.nativeEvent.isComposing &&
+              !isComposingKey(e.nativeEvent) &&
               !timer.running &&
               custom === null
             ) {

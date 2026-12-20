@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ChevronDown, NotebookPen } from "lucide-react";
+import { isComposingKey } from "../lib/shortcuts";
 
 interface QuickMemoProps {
   memo: string;
@@ -42,7 +43,7 @@ export function QuickMemo({ memo, onChange, onBlur }: QuickMemoProps) {
             onBlur={onBlur}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+              if (e.key === "Escape" && !isComposingKey(e.nativeEvent)) {
                 e.stopPropagation();
                 e.currentTarget.blur();
                 setExpanded(false);

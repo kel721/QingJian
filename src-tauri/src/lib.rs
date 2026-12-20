@@ -535,7 +535,14 @@ fn begin_window_drag(app: AppHandle, window_label: String) {
         let state = app.state::<RuntimeState>();
         let mut rt = state.0.lock().unwrap();
         // A click without movement never receives a Moved event.
-        rt.suppress_blur_until = Instant::now() + Duration::from_millis(320);
+        let now = Instant::now();
+        rt.suppress_blur_until = now + Duration::from_millis(320);
+        // WKWebView drags are driven by pointer capture and setPosition. Tao
+        // cannot reliably recover the original mouse event after an IPC hop.
+        if cfg!(target_os = "macos") {
+            rt.ignore_moved_until = now;
+            return;
+        }
     }
     if let Some(win) = app.get_webview_window(&window_label) {
         let _ = win.start_dragging();
@@ -573,35 +580,48 @@ fn schedule_geometry_save(app: &AppHandle, rt: &mut AppRuntime) {
 }
 
 fn handle_user_window_moved(app: &AppHandle, window_label: &str, phys_x: i32, phys_y: i32) {
+    // The Mac desktop uses points, even between displays with different scales.
+    // Query the window before acquiring the state lock.
+    let scale = if cfg!(target_os = "macos") || window_label == LAUNCHER_LABEL {
+        app.get_webview_window(window_label)
+            .and_then(|w| w.scale_factor().ok())
+            .unwrap_or(1.0)
+    } else {
+        1.0
+    };
+    let (x, y, scale) = if cfg!(target_os = "macos") {
+        let pos = tauri::PhysicalPosition::new(phys_x, phys_y).to_logical::<i32>(scale);
+        (pos.x, pos.y, 1.0)
+    } else {
+        (phys_x, phys_y, scale)
+    };
     let state = app.state::<RuntimeState>();
     let mut rt = state.0.lock().unwrap();
     if Instant::now() < rt.ignore_moved_until {
         return;
     }
-    if phys_x < -10000 || phys_y < -10000 {
+    if !cfg!(target_os = "macos") && (x < -10000 || y < -10000) {
         return;
     }
     rt.suppress_blur_until = Instant::now() + Duration::from_millis(320);
 
     if window_label == MAIN_LABEL {
         rt.settings.anchor = AnchorPosition::Custom;
-        rt.settings.custom_x = Some(phys_x);
-        rt.settings.custom_y = Some(phys_y);
+        rt.settings.custom_x = Some(x);
+        rt.settings.custom_y = Some(y);
         rt.settings.launcher_x = None;
         rt.settings.launcher_y = None;
     } else if window_label == LAUNCHER_LABEL {
-        let scale = app
-            .get_webview_window(LAUNCHER_LABEL)
-            .and_then(|w| w.scale_factor().ok())
-            .unwrap_or(1.0);
         let win_w = (rt.settings.width * scale).round() as i32;
         let launcher_w = (64.0 * scale).round() as i32;
         rt.settings.anchor = AnchorPosition::Custom;
-        rt.settings.custom_x = Some(phys_x - (win_w - launcher_w));
-        rt.settings.custom_y = Some(phys_y);
+        rt.settings.launcher_x = Some(x);
+        rt.settings.launcher_y = Some(y);
+        rt.settings.custom_x = Some(x - (win_w - launcher_w));
+        rt.settings.custom_y = Some(y);
     } else if window_label == TIMER_LABEL {
-        rt.settings.timer_widget_x = Some(phys_x);
-        rt.settings.timer_widget_y = Some(phys_y);
+        rt.settings.timer_widget_x = Some(x);
+        rt.settings.timer_widget_y = Some(y);
     } else {
         return;
     }
@@ -720,7 +740,7 @@ fn setup_tray(app: &AppHandle, settings: &AppSettings) -> tauri::Result<()> {
         .icon(icon)
         .tooltip("轻笺 — 今日便签")
         .menu(&menu)
-        .show_menu_on_left_click(false)
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app_handle, event| match event.id().as_ref() {
             "toggle" => toggle_main_window(app_handle),
             "pin" => {
@@ -767,6 +787,11 @@ fn setup_tray(app: &AppHandle, settings: &AppSettings) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
+            // A Mac menu bar click already opens the menu. Only its selected
+            // action should affect the window.
+            if cfg!(target_os = "macos") {
+                return;
+            }
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
@@ -811,7 +836,9 @@ pub fn run() {
             }
 
             setup_tray(&handle, &settings)?;
-            let _ = shortcut::register_shortcut(&handle, &initial_shortcut);
+            if let Err(error) = shortcut::register_shortcut(&handle, &initial_shortcut) {
+                eprintln!("无法启用全局快捷键: {error}");
+            }
 
             // Start 1-second low-overhead native scheduler & timer daemon
             scheduler::start_background_scheduler(handle.clone());
@@ -864,6 +891,8 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building 轻笺")
         .run(|app, event| match event {
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => show_main_window(app),
             RunEvent::ExitRequested {
                 code: None, api, ..
             } => api.prevent_exit(),

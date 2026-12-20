@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { formatDateKey, formatDisplayDate, parseDateKey } from "../lib/dates";
+import { drawerShortcut, isComposingKey } from "../lib/shortcuts";
 import type { NotesData } from "../types";
 import "./history.css";
 
@@ -236,6 +237,29 @@ export function HistoryDrawer({
   }, [monthKey, keyword, sortedDates, recordedDates, notes.days]);
   const visibleDates = month === null ? results.slice(0, limit) : results;
 
+  // A pointer click in the calendar can leave keyboard focus on the page body.
+  // Handle its shortcuts before the main window closes the entire history drawer.
+  useEffect(() => {
+    if (month === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isComposingKey(event)) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setCalendarMonth(null);
+        calendarButton.current?.focus();
+      } else if (drawerShortcut(event) === "history") {
+        event.preventDefault();
+        setCalendarMonth(null);
+        requestAnimationFrame(() => {
+          searchInput.current?.focus();
+          searchInput.current?.select();
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [month]);
+
   function updateQuery(value: string) {
     setQuery(value);
     setLimit(PAGE_SIZE);
@@ -256,26 +280,6 @@ export function HistoryDrawer({
       role="dialog"
       aria-label="历史记录"
       aria-modal="true"
-      onKeyDown={(event) => {
-        if (month === null || event.nativeEvent.isComposing) return;
-        if (event.key === "Escape") {
-          event.preventDefault();
-          setCalendarMonth(null);
-          calendarButton.current?.focus();
-        } else if (
-          event.ctrlKey &&
-          !event.altKey &&
-          !event.shiftKey &&
-          event.key.toLowerCase() === "f"
-        ) {
-          event.preventDefault();
-          setCalendarMonth(null);
-          requestAnimationFrame(() => {
-            searchInput.current?.focus();
-            searchInput.current?.select();
-          });
-        }
-      }}
       initial={{ x: "100%", opacity: 0.6 }}
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: "100%", opacity: 0.6 }}

@@ -163,6 +163,9 @@ fn present_main_window(app: &AppHandle) {
         (rt.settings.clone(), rt.main.tab.take(), was_open)
     };
 
+    // A window can be visible while the entire application is hidden by Cmd+H.
+    #[cfg(target_os = "macos")]
+    let _ = app.show();
     position_main_window(app, &settings);
     apply_main_always_on_top(&window, &settings);
     set_background_mode(&window, false);

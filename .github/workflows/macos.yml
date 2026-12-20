@@ -1,0 +1,61 @@
+name: macOS universal DMG
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test native logic
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: |
+          npm install --global pnpm@11.17.0
+          pnpm install --frozen-lockfile
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Test frontend and build for Apple Silicon and Intel
+        run: |
+          pnpm test
+          pnpm tauri build --ci --target universal-apple-darwin -- --locked
+      - name: Check the disk image, signature, architectures and app startup
+        run: bash .github/scripts/check-macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: QingJian-macOS-universal
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  intel:
+    needs: macos
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: QingJian-macOS-universal
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg
+      - name: Verify the same disk image and launch on Intel
+        run: bash .github/scripts/check-macos.sh

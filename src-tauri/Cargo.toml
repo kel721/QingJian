@@ -1,6 +1,6 @@
 [package]
 name = "qingjian"
-version = "1.5.1"
+version = "1.5.2"
 description = "轻笺 — 温润极简的桌面今日便签、事件提醒与番茄倒计时浮窗"
 authors = ["QingJian"]
 license = "PolyForm-Noncommercial-1.0.0"

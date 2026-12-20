@@ -3,6 +3,7 @@ import { Reorder, useDragControls } from "framer-motion";
 import { Bell, GripVertical, Star, Trash2 } from "lucide-react";
 import { ReminderPicker } from "./ReminderPicker";
 import { formatDateKey, getOffsetDateKey } from "../lib/dates";
+import { isComposingKey } from "../lib/shortcuts";
 import type { TaskItem as TaskItemType } from "../types";
 import { AnimatedCheckbox } from "./Effects";
 
@@ -133,7 +134,7 @@ export const TaskCard = memo(function TaskCard({
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commitEdit}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
+              if (isComposingKey(e.nativeEvent)) return;
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 commitEdit();

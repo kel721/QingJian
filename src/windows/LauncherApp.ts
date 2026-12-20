@@ -1,12 +1,7 @@
 import mark from "../assets/qingjian.svg";
 import { sound } from "../lib/sound";
-import {
-  apiBeginWindowDrag,
-  apiGetBadgeCount,
-  apiGetSettings,
-  apiOpenMain,
-  onTauriEvent,
-} from "../lib/tauri";
+import { apiGetBadgeCount, apiGetSettings, apiOpenMain, onTauriEvent } from "../lib/tauri";
+import { startWindowDrag } from "../lib/windowDrag";
 import type { AppSettings } from "../types";
 import "./launcher.css";
 
@@ -36,23 +31,12 @@ export function mountLauncher(root: HTMLElement) {
   button.append(icon, badge);
   root.replaceChildren(button);
 
-  let origin: PointerEvent | null = null;
   let dragged = false;
   button.onpointerdown = (event) => {
-    if (!event.isPrimary || event.button !== 0) return;
-    button.setPointerCapture(event.pointerId);
-    origin = event;
     dragged = false;
-  };
-  button.onpointermove = (event) => {
-    if (origin?.pointerId !== event.pointerId || !(event.buttons & 1)) return;
-    if (Math.hypot(event.clientX - origin.clientX, event.clientY - origin.clientY) < 5) return;
-    dragged = true;
-    origin = null;
-    void apiBeginWindowDrag("launcher");
-  };
-  button.onlostpointercapture = () => {
-    origin = null;
+    startWindowDrag("launcher", button, event, () => {
+      dragged = true;
+    });
   };
   button.onclick = (event) => {
     // An activation from the keyboard or assistive technology has no click count.

@@ -12,6 +12,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { exportNotesToMarkdown, getTodayKey } from "../lib/dates";
+import { formatShortcut, isMac } from "../lib/shortcuts";
 import { sound } from "../lib/sound";
 import {
   apiExportFile,
@@ -19,7 +20,13 @@ import {
   apiOpenDataDir,
   apiSetShortcutRecording,
 } from "../lib/tauri";
-import type { AnchorPosition, AppSettings, NotesData, ThemeName } from "../types";
+import {
+  DEFAULT_SETTINGS,
+  type AnchorPosition,
+  type AppSettings,
+  type NotesData,
+  type ThemeName,
+} from "../types";
 
 interface SettingsDrawerProps {
   settings: AppSettings;
@@ -39,6 +46,8 @@ const THEME_OPTIONS: {
   { id: "celadon", label: "薄雾丁香" },
   { id: "night", label: "极夜黑曜" },
 ];
+
+const defaultShortcut = DEFAULT_SETTINGS.shortcut;
 
 function keyEventToShortcut(e: KeyboardEvent): string | null {
   const mods: string[] = [];
@@ -119,7 +128,7 @@ export function SettingsDrawer({
       setRecording(false);
       const err = await onUpdateShortcut(combo);
       if (err) {
-        setShortcutError(err);
+        setShortcutError(err.replace(combo, formatShortcut(combo)));
       } else {
         setShortcutError(null);
         sound.playCheck();
@@ -445,15 +454,17 @@ export function SettingsDrawer({
                   border: recording ? "1px solid var(--accent)" : "1px solid var(--border-color)",
                 }}
               >
-                {recording ? "请按下组合键..." : settings.shortcut}
+                {recording ? "请按下组合键..." : formatShortcut(settings.shortcut)}
               </button>
-              {settings.shortcut !== "Alt+Shift+N" && !recording && (
+              {settings.shortcut !== defaultShortcut && !recording && (
                 <button
                   type="button"
-                  title="恢复默认 Alt+Shift+N"
+                  title={`恢复默认 ${formatShortcut(defaultShortcut)}`}
                   onClick={async () => {
-                    const err = await onUpdateShortcut("Alt+Shift+N");
-                    setShortcutError(err);
+                    const err = await onUpdateShortcut(defaultShortcut);
+                    setShortcutError(
+                      err?.replace(defaultShortcut, formatShortcut(defaultShortcut)) ?? null,
+                    );
                     if (!err) showToast("已恢复默认快捷键");
                   }}
                   className="p-1.5 rounded-lg cursor-pointer"
@@ -473,7 +484,11 @@ export function SettingsDrawer({
           <div className="flex flex-col gap-2.5 mt-2">
             <ToggleRow
               label="显示角落迷你图标"
-              desc="单击图标即可展开，点外部自动缩回"
+              desc={
+                isMac
+                  ? "也可点击菜单栏的轻笺图标，选择显示或隐藏"
+                  : "单击图标即可展开，点外部自动缩回"
+              }
               checked={settings.showLauncher}
               onChange={(v) => void onUpdateSettings({ showLauncher: v })}
             />
@@ -490,8 +505,8 @@ export function SettingsDrawer({
               onChange={(v) => void onUpdateSettings({ timerWidgetAlwaysOnTop: v })}
             />
             <ToggleRow
-              label="开机自动启动"
-              desc="登录 Windows 后自动静默驻留"
+              label={isMac ? "登录时自动启动" : "开机自动启动"}
+              desc={isMac ? "登录 Mac 后自动启动轻笺" : "登录 Windows 后自动静默驻留"}
               checked={settings.autostart}
               onChange={(v) => void onUpdateSettings({ autostart: v })}
             />

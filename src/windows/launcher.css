@@ -6,11 +6,15 @@
   height: 50px;
   border-radius: 14px;
   touch-action: none;
+  -webkit-user-select: none;
   user-select: none;
+  appearance: none;
+  background: transparent;
 }
 
 .qj-launcher > * {
   pointer-events: none;
+  -webkit-user-drag: none;
 }
 
 .qj-launcher span:not([hidden]) {

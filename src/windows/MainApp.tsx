@@ -20,6 +20,7 @@ import {
 } from "../lib/dates";
 import { finishMainRelease, restoreMainSession, useMainSessionState } from "../lib/mainSession";
 import type { QuickEntry } from "../lib/quickEntry";
+import { drawerShortcut, isComposingKey } from "../lib/shortcuts";
 import { sound } from "../lib/sound";
 import {
   apiFinishHideMain,
@@ -414,18 +415,16 @@ export function MainApp({ initial }: { initial: Awaited<ReturnType<typeof loadMa
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.defaultPrevented || !panelOpen) return;
-      if (
-        e.ctrlKey &&
-        !e.altKey &&
-        !e.shiftKey &&
-        e.key.toLowerCase() === "f" &&
-        activeDrawer !== "settings" &&
-        !document.querySelector("dialog[open]")
-      ) {
+      if (isComposingKey(e) || e.defaultPrevented || !panelOpen) return;
+      const drawer = drawerShortcut(e);
+      if (drawer && activeDrawer !== "settings" && !document.querySelector("dialog[open]")) {
         e.preventDefault();
-        setActiveDrawer("history");
-        document.querySelector<HTMLInputElement>("#history-search")?.select();
+        setActiveDrawer(drawer);
+        if (drawer === "history") {
+          const input = document.querySelector<HTMLInputElement>("#history-search");
+          input?.focus();
+          input?.select();
+        }
       } else if (e.key === "Escape") {
         if (activeDrawer !== "none") {
           setActiveDrawer("none");

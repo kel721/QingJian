@@ -6,9 +6,13 @@ use crate::models::{
 use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+#[cfg(target_os = "macos")]
+use tauri::LogicalPosition as DesktopPosition;
+#[cfg(not(target_os = "macos"))]
+use tauri::PhysicalPosition as DesktopPosition;
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, Size, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, Monitor, Size, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
 };
 
 pub const MAIN_LABEL: &str = "main";
@@ -193,9 +197,43 @@ impl AppRuntime {
 
 pub struct RuntimeState(pub Mutex<AppRuntime>);
 
+// AppKit places windows in global points. Passing physical pixels here would
+// divide by the old screen's scale when moving onto a different display.
+#[cfg(any(target_os = "macos", test))]
+fn logical_work_area(
+    area: &tauri::PhysicalRect<i32, u32>,
+    scale: f64,
+) -> tauri::LogicalRect<i32, u32> {
+    tauri::LogicalRect {
+        position: area.position.to_logical(scale),
+        size: area.size.to_logical(scale),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn placement(monitor: &Monitor) -> (f64, tauri::LogicalRect<i32, u32>) {
+    (
+        1.0,
+        logical_work_area(monitor.work_area(), monitor.scale_factor()),
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
+fn placement(monitor: &Monitor) -> (f64, &tauri::PhysicalRect<i32, u32>) {
+    (monitor.scale_factor(), monitor.work_area())
+}
+
 fn resolve_monitor(app: &AppHandle, mode: &MonitorMode) -> Option<Monitor> {
     if *mode == MonitorMode::Cursor {
         if let Ok(cursor) = app.cursor_position() {
+            // Tao reports the cursor using the primary display's scale on macOS.
+            #[cfg(target_os = "macos")]
+            let cursor = cursor.to_logical::<f64>(
+                app.primary_monitor()
+                    .ok()
+                    .flatten()
+                    .map_or(1.0, |m| m.scale_factor()),
+            );
             if let Ok(Some(m)) = app.monitor_from_point(cursor.x, cursor.y) {
                 return Some(m);
             }
@@ -214,12 +252,30 @@ fn resolve_anchor_monitor(app: &AppHandle, settings: &AppSettings) -> Option<Mon
         let x = settings.launcher_x.or(settings.custom_x);
         let y = settings.launcher_y.or(settings.custom_y);
         if let (Some(x), Some(y)) = (x, y) {
-            if let Ok(Some(monitor)) = app.monitor_from_point(x as f64, y as f64) {
+            let (x, y) = (f64::from(x), f64::from(y));
+            #[cfg(target_os = "macos")]
+            let (x, y) = if settings.launcher_x.is_some() {
+                (
+                    x + LAUNCHER_LOGICAL_SIZE / 2.0,
+                    y + LAUNCHER_LOGICAL_SIZE / 2.0,
+                )
+            } else {
+                (x + settings.width / 2.0, y + settings.height / 2.0)
+            };
+            if let Ok(Some(monitor)) = app.monitor_from_point(x, y) {
                 return Some(monitor);
             }
         }
     }
     resolve_monitor(app, &settings.monitor_mode)
+}
+
+fn auxiliary_monitor(app: &AppHandle, settings: &AppSettings) -> Option<Monitor> {
+    if cfg!(target_os = "macos") {
+        resolve_anchor_monitor(app, settings)
+    } else {
+        resolve_monitor(app, &MonitorMode::Primary)
+    }
 }
 
 fn clamp_i32(val: i32, min_val: i32, max_val: i32) -> i32 {
@@ -229,21 +285,25 @@ fn clamp_i32(val: i32, min_val: i32, max_val: i32) -> i32 {
     val.clamp(min_val, max_val)
 }
 
-pub fn compute_main_position(
+fn compute_main_position(
     app: &AppHandle,
     settings: &AppSettings,
-) -> Option<(PhysicalPosition<i32>, f64)> {
+) -> Option<(DesktopPosition<i32>, LogicalSize<f64>)> {
     let monitor = resolve_anchor_monitor(app, settings)?;
-    let scale = monitor.scale_factor();
-    let wa = monitor.work_area();
+    let (scale, wa) = placement(&monitor);
 
     let wa_x = wa.position.x;
     let wa_y = wa.position.y;
     let wa_w = wa.size.width as i32;
     let wa_h = wa.size.height as i32;
 
-    let win_w = (settings.width.clamp(324.0, 640.0) * scale).round() as i32;
-    let win_h = (settings.height.clamp(420.0, 900.0) * scale).round() as i32;
+    let mut size = main_size(settings);
+    if cfg!(target_os = "macos") {
+        size.width = size.width.min(wa_w.max(324) as f64);
+        size.height = size.height.min(wa_h.max(420) as f64);
+    }
+    let win_w = (size.width * scale).round() as i32;
+    let win_h = (size.height * scale).round() as i32;
     let margin = (settings.margin.clamp(0, 80) as f64 * scale).round() as i32;
 
     let (x, y) = match settings.anchor {
@@ -265,16 +325,27 @@ pub fn compute_main_position(
         }
     };
 
-    Some((PhysicalPosition::new(x, y), scale))
+    #[cfg(target_os = "macos")]
+    let (x, y) = (
+        clamp_i32(x, wa_x, wa_x + wa_w - win_w),
+        clamp_i32(y, wa_y, wa_y + wa_h - win_h),
+    );
+    Some((DesktopPosition::new(x, y), size))
+}
+
+fn main_size(settings: &AppSettings) -> LogicalSize<f64> {
+    LogicalSize::new(
+        settings.width.clamp(324.0, 640.0),
+        settings.height.clamp(420.0, 900.0),
+    )
 }
 
 fn compute_launcher_position(
     app: &AppHandle,
     settings: &AppSettings,
-) -> Option<(PhysicalPosition<i32>, f64)> {
+) -> Option<(DesktopPosition<i32>, f64)> {
     let monitor = resolve_anchor_monitor(app, settings)?;
-    let scale = monitor.scale_factor();
-    let wa = monitor.work_area();
+    let (scale, wa) = placement(&monitor);
 
     let wa_x = wa.position.x;
     let wa_y = wa.position.y;
@@ -300,7 +371,10 @@ fn compute_launcher_position(
                 .launcher_x
                 .or_else(|| settings.custom_x.map(|x| x + win_w - size_px))
                 .unwrap_or(wa_x + wa_w - size_px - margin);
-            let cy = settings.custom_y.unwrap_or(wa_y + margin);
+            let cy = settings
+                .launcher_y
+                .or(settings.custom_y)
+                .unwrap_or(wa_y + margin);
             (
                 clamp_i32(cx, wa_x, wa_x + wa_w - size_px),
                 clamp_i32(cy, wa_y, wa_y + wa_h - size_px),
@@ -308,17 +382,16 @@ fn compute_launcher_position(
         }
     };
 
-    Some((PhysicalPosition::new(x, y), scale))
+    Some((DesktopPosition::new(x, y), scale))
 }
 
-pub fn compute_reminder_position(
+fn compute_reminder_position(
     app: &AppHandle,
     settings: &AppSettings,
     logical_h: f64,
-) -> Option<PhysicalPosition<i32>> {
-    let monitor = resolve_monitor(app, &MonitorMode::Primary)?;
-    let scale = monitor.scale_factor();
-    let wa = monitor.work_area();
+) -> Option<DesktopPosition<i32>> {
+    let monitor = auxiliary_monitor(app, settings)?;
+    let (scale, wa) = placement(&monitor);
 
     let wa_x = wa.position.x;
     let wa_y = wa.position.y;
@@ -338,16 +411,23 @@ pub fn compute_reminder_position(
         }
     };
 
-    Some(PhysicalPosition::new(x, y))
+    Some(DesktopPosition::new(x, y))
 }
 
-pub fn compute_timer_position(
-    app: &AppHandle,
-    settings: &AppSettings,
-) -> Option<PhysicalPosition<i32>> {
-    let monitor = resolve_monitor(app, &MonitorMode::Primary)?;
-    let scale = monitor.scale_factor();
-    let wa = monitor.work_area();
+fn compute_timer_position(app: &AppHandle, settings: &AppSettings) -> Option<DesktopPosition<i32>> {
+    let saved = settings.timer_widget_x.zip(settings.timer_widget_y);
+    let monitor = saved
+        .filter(|_| cfg!(target_os = "macos"))
+        .and_then(|(x, y)| {
+            app.monitor_from_point(
+                f64::from(x) + TIMER_LOGICAL_W / 2.0,
+                f64::from(y) + TIMER_LOGICAL_H / 2.0,
+            )
+            .ok()
+            .flatten()
+        })
+        .or_else(|| auxiliary_monitor(app, settings))?;
+    let (scale, wa) = placement(&monitor);
 
     let wa_x = wa.position.x;
     let wa_y = wa.position.y;
@@ -360,8 +440,8 @@ pub fn compute_timer_position(
     let margin = (settings.margin.clamp(0, 80) as f64 * scale).round() as i32;
     let gap = (8.0 * scale).round() as i32;
 
-    if let (Some(cx), Some(cy)) = (settings.timer_widget_x, settings.timer_widget_y) {
-        return Some(PhysicalPosition::new(
+    if let Some((cx, cy)) = saved {
+        return Some(DesktopPosition::new(
             clamp_i32(cx, wa_x, wa_x + wa_w - win_w),
             clamp_i32(cy, wa_y, wa_y + wa_h - win_h),
         ));
@@ -383,7 +463,7 @@ pub fn compute_timer_position(
         ),
     };
 
-    Some(PhysicalPosition::new(
+    Some(DesktopPosition::new(
         clamp_i32(x, wa_x, wa_x + wa_w - win_w),
         clamp_i32(y, wa_y, wa_y + wa_h - win_h),
     ))
@@ -398,12 +478,11 @@ pub fn position_main_window(app: &AppHandle, settings: &AppSettings) {
     let Some(main_win) = app.get_webview_window(MAIN_LABEL) else {
         return;
     };
-    let clamped_w = settings.width.clamp(324.0, 640.0);
-    let clamped_h = settings.height.clamp(420.0, 900.0);
-    let _ = main_win.set_size(Size::Logical(LogicalSize::new(clamped_w, clamped_h)));
-
-    if let Some((pos, _)) = compute_main_position(app, settings) {
+    if let Some((pos, size)) = compute_main_position(app, settings) {
+        let _ = main_win.set_size(size);
         let _ = main_win.set_position(pos);
+    } else {
+        let _ = main_win.set_size(main_size(settings));
     }
 }
 
@@ -680,4 +759,23 @@ fn update_launcher(app: &AppHandle, reposition: bool) {
             create_auxiliary_window(&handle, LAUNCHER_LABEL);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn appkit_work_area_preserves_negative_origins_and_menu_bar_insets() {
+        // The same work area to the left of the primary display in 1x and 2x pixels.
+        for scale in [1, 2] {
+            let physical = tauri::PhysicalRect {
+                position: tauri::PhysicalPosition::new(-1440 * scale, 25 * scale),
+                size: tauri::PhysicalSize::new(1440 * scale as u32, 810 * scale as u32),
+            };
+            let area = logical_work_area(&physical, f64::from(scale));
+            assert_eq!(area.position, tauri::LogicalPosition::new(-1440, 25));
+            assert_eq!(area.size, LogicalSize::new(1440, 810));
+        }
+    }
 }

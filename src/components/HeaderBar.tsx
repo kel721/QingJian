@@ -1,8 +1,9 @@
 import { motion } from "framer-motion";
 import { History, Minus, Pin, Settings2 } from "lucide-react";
 import { formatCountdown } from "../lib/dates";
+import { isMac } from "../lib/shortcuts";
 import { sound } from "../lib/sound";
-import { apiBeginWindowDrag } from "../lib/tauri";
+import { startWindowDrag } from "../lib/windowDrag";
 import type { MainTab, TimerSnapshot } from "../types";
 import { BrandIcon } from "./BrandIcon";
 
@@ -63,8 +64,8 @@ export function HeaderBar({
       <div
         className="flex items-center justify-between pl-4 pr-2.5 h-[48px] cursor-grab active:cursor-grabbing"
         onPointerDown={(e) => {
-          if (e.button === 0 && !(e.target as Element).closest("button"))
-            void apiBeginWindowDrag("main");
+          if (!(e.target as Element).closest("button"))
+            startWindowDrag("main", e.currentTarget, e.nativeEvent);
         }}
       >
         <div className="flex gap-2 items-center">
@@ -89,12 +90,17 @@ export function HeaderBar({
           <button
             className="qj-icon-btn"
             onClick={onToggleHistory}
-            title="历史记录与搜索 (Ctrl+F)"
-            aria-keyshortcuts="Control+f"
+            title={isMac ? "历史记录与搜索 (⌘F)" : "历史记录与搜索 (Ctrl+F)"}
+            aria-keyshortcuts={isMac ? "Meta+f" : "Control+f"}
           >
             <History size={17} />
           </button>
-          <button className="qj-icon-btn" onClick={onToggleSettings} title="偏好设置">
+          <button
+            className="qj-icon-btn"
+            onClick={onToggleSettings}
+            title={isMac ? "偏好设置 (⌘,)" : "偏好设置"}
+            aria-keyshortcuts={isMac ? "Meta+," : undefined}
+          >
             <Settings2 size={17} />
           </button>
           <span className="mx-1 w-px h-3.5 bg-[var(--border-color)]" />

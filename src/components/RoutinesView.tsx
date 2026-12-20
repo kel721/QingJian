@@ -22,6 +22,7 @@ import {
   weeklyLabel,
 } from "../lib/dates";
 import { useMainSessionState } from "../lib/mainSession";
+import { isComposingKey } from "../lib/shortcuts";
 import { sound } from "../lib/sound";
 import { parseNaturalReminder } from "../lib/timeParser";
 import type { NewRoutine, RoutineItem, RoutineRepeat } from "../types";
@@ -440,7 +441,7 @@ export const RoutinesView = memo(function RoutinesView({
               if (!e.target.value.trim()) setIgnore(false);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (e.key === "Enter" && !e.shiftKey && !isComposingKey(e.nativeEvent)) {
                 e.preventDefault();
                 submit();
               }

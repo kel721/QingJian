@@ -2,8 +2,8 @@
   "name": "qingjian",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
-  "version": "1.5.1",
-  "description": "轻笺 — 轻量极简的 Windows 桌面今日便签浮窗",
+  "version": "1.5.2",
+  "description": "轻笺 — Windows 和 macOS 上的轻量桌面便签浮窗",
   "type": "module",
   "scripts": {
     "dev": "vite",

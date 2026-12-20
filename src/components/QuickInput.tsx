@@ -7,6 +7,7 @@ import {
   type QuickDraft,
   type QuickEntry,
 } from "../lib/quickEntry";
+import { isComposingKey } from "../lib/shortcuts";
 import { ReminderPicker } from "./ReminderPicker";
 
 interface QuickInputProps {
@@ -99,7 +100,7 @@ export function QuickInput({
             );
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (e.key === "Enter" && !e.shiftKey && !isComposingKey(e.nativeEvent)) {
               e.preventDefault();
               submit();
             }

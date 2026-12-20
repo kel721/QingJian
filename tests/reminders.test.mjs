@@ -10,6 +10,8 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const { parseNaturalReminder } = await vite.ssrLoadModule("/src/lib/timeParser.ts");
+const { drawerShortcut, formatShortcut, isComposingKey } =
+  await vite.ssrLoadModule("/src/lib/shortcuts.ts");
 const { parsePastedList, resolveQuickEntry } = await vite.ssrLoadModule("/src/lib/quickEntry.ts");
 const { findMostRecentPendingDay } = await vite.ssrLoadModule("/src/lib/dates.ts");
 const { findNextUpcomingReminder, getNextDayTimestamp, nextRecurringDate, weeklyLabel } =
@@ -20,6 +22,33 @@ const now = new Date(2026, 11, 18, 10, 5, 10);
 const today = "2026-12-18";
 const task = { text: "取快递", remindTime: "10:20", completed: false };
 const once = { text: "开会", time: "10:17", enabled: true, repeat: "once", targetDate: today };
+
+test("Mac 用 Command 查找和打开偏好设置，Windows 保留 Ctrl+F", () => {
+  const find = { key: "f", metaKey: true };
+  const ctrlFind = { key: "F", ctrlKey: true };
+  assert.equal(drawerShortcut(find, true), "history");
+  assert.equal(drawerShortcut(find, false), null);
+  assert.equal(drawerShortcut(ctrlFind, false), "history");
+  assert.equal(drawerShortcut(ctrlFind, true), null);
+  assert.equal(drawerShortcut({ ...find, shiftKey: true }, true), null);
+  assert.equal(drawerShortcut({ ...find, altKey: true }, true), null);
+  assert.equal(drawerShortcut({ ...find, ctrlKey: true }, true), null);
+  assert.equal(drawerShortcut({ key: ",", metaKey: true }, true), "settings");
+  assert.equal(drawerShortcut({ key: "，", code: "Comma", metaKey: true }, true), "settings");
+  assert.equal(drawerShortcut({ key: ",", ctrlKey: true }, false), null);
+  assert.equal(drawerShortcut({ key: "w", metaKey: true }, true), null);
+  assert.equal(formatShortcut("Alt+Shift+N", true), "⌥⇧N");
+  assert.equal(formatShortcut("Ctrl+Super+Space", true), "⌃⌘空格");
+  assert.equal(formatShortcut("Alt+Shift+N", false), "Alt+Shift+N");
+});
+
+test("Mac 输入法候选确认时保留回车，不误触提交", () => {
+  const confirm = { key: "Enter", keyCode: 229, isComposing: false };
+  assert.equal(isComposingKey(confirm, true), true);
+  assert.equal(isComposingKey(confirm, false), false);
+  assert.equal(isComposingKey({ ...confirm, keyCode: 13 }, true), false);
+  assert.equal(isComposingKey({ ...confirm, isComposing: true }, false), true);
+});
 
 test("混合粘贴保留任务提醒、跨日与每周事件以及 Markdown 勾选状态", () => {
   const lines = [

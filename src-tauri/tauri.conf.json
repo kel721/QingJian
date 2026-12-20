@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "轻笺",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "identifier": "com.qingjian.note",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -14,6 +14,7 @@
     "windows": [
       {
         "label": "main",
+        "acceptFirstMouse": true,
         "create": false,
         "title": "轻笺",
         "url": "index.html#main",
@@ -31,6 +32,7 @@
       },
       {
         "label": "launcher",
+        "acceptFirstMouse": true,
         "create": false,
         "title": "轻笺入口",
         "url": "index.html#launcher",
@@ -47,6 +49,7 @@
       },
       {
         "label": "reminder",
+        "acceptFirstMouse": true,
         "create": false,
         "title": "轻笺提醒",
         "url": "index.html#reminder",
@@ -63,6 +66,7 @@
       },
       {
         "label": "timer",
+        "acceptFirstMouse": true,
         "create": false,
         "title": "轻笺倒计时",
         "url": "index.html#timer",
@@ -89,6 +93,7 @@
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
+      "icons/icon.icns",
       "icons/icon.ico"
     ],
     "windows": {
