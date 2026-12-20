@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Frontend build output
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
+
+# Local settings, signing material and exported user data
+.env
+.env.*
+!.env.example
+*.key
+*.pfx
+*.p12
+*.pem
+*.log
+notes.json
+routines.json
+settings.json
+*.json.invalid-*
+*.json.tmp
+轻笺*.json
+轻笺-*.md
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

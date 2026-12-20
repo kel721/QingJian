@@ -1,0 +1,78 @@
+<p align="center">
+  <img src="src-tauri/icons/128x128.png" width="80" height="80" alt="轻笺纸飞机图标">
+</p>
+<h1 align="center">轻笺 · QingJian</h1>
+<p align="center">Windows 桌面便签 · 今日清单 · 事件提醒 · 专注倒计时</p>
+<p align="center">v1.5.1 · 数据保存在本机 · <a href="LICENSE">非商业用途免费</a></p>
+
+按 `Alt + Shift + N` 唤起轻笺，输入「明天下午三点去看展」，回车即可创建提醒。按 `Esc` 收起后，桌面上的纸飞机会显示今天还有几件事没做完。无需注册账号。
+
+## 界面预览
+
+| 今日清单 | 事件提醒 | 专注倒计时 |
+| :---: | :---: | :---: |
+| [![今日清单与中文时间识别](docs/screenshots/today.png)](docs/screenshots/today.png) | [![每周二、四的夜跑提醒](docs/screenshots/reminders.png)](docs/screenshots/reminders.png) | [![深色主题的专注表盘](docs/screenshots/focus.png)](docs/screenshots/focus.png) |
+
+| 历史搜索 | 日历回顾 | 偏好设置 |
+| :---: | :---: | :---: |
+| [![在任务和随记中搜索摄影集](docs/screenshots/search.png)](docs/screenshots/search.png) | [![按日期查找过往记录](docs/screenshots/calendar.png)](docs/screenshots/calendar.png) | [![四种主题、透明度和停靠设置](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
+
+截图来自 v1.5.1 浏览器预览，使用示例数据。点击图片可查看大图。
+
+## 从源码运行
+
+轻笺使用 Tauri 2、React、TypeScript、Tailwind CSS 和 Framer Motion。在 Windows 上准备好 Git、Node.js、pnpm 和 Rust，按 [Tauri 的 Windows 环境说明](https://v2.tauri.app/start/prerequisites/#windows) 安装 C++ 生成工具与 WebView2。
+
+```powershell
+git clone https://github.com/kel721/QingJian.git
+cd QingJian
+pnpm install --frozen-lockfile
+pnpm tauri dev
+```
+
+如需生成安装包，请在项目根目录运行 `pnpm tauri build --bundles nsis`。生成的 Windows 安装程序位于 `src-tauri/target/release/bundle/nsis/`。
+
+## 使用技巧
+
+- **唤起和收起**　单击桌面浮标或系统托盘图标，或按 `Alt + Shift + N`。点图钉固定常驻，按 `Esc` 收起。快捷键和停靠位置可在偏好设置中调整。
+- **今日**　输入任务后按 `Enter` 添加，`Shift + Enter` 换行。双击任务编辑，拖动序号排序，也可选中拖动按钮后用上下方向键调整。任务勾选后保留在原位。随记默认折叠，收起时可见首行。
+- **批量添加**　在空输入框粘贴多行清单，今日会逐行识别任务、单次事件和重复提醒。`- [x]` 标记的条目按已完成任务保存，不设置提醒。可在 5 秒内撤销整批添加。在历史日期补记时仅保存任务。
+- **历史记录**　按 `Ctrl + F` 或点右上角的历史记录图标，搜索全部日期的任务和随记。列表每次加载 30 天，向下滚动可继续查看。点「日历」可按年月查找，带圆点的日期存有记录。切换日期时分别保留尚未提交的任务草稿，退出应用后草稿清空。
+- **时间识别**　输入 `15:00 开会` 会给今日任务加上提醒。如果只写了时刻且该时刻已过，预览会标明明天。输入 `明天下午3点体检`、`工作日 17:30 写日报`，会在提醒页创建对应事项。点击识别结果旁的 × 可以保留原文。
+- **提醒**　支持每天、工作日、每周和单次。在提醒页输入 `一个半小时后出门` 默认创建单次提醒。选择「每周」，点选一个或多个星期，再设定时间。下方会显示下次提醒的日期和时间。点已选的星期可以取消选择。也可以直接输入 `每周三下午 3 点开会` 或 `每周二、周四 09:30 跑步`。只写 `周三` 时仍按单次日期处理。新建周期提醒时，已过去的分钟不会立即补响。
+- **到点处理**　可在提醒浮卡上标记完成、推迟 10 分钟或关闭。定时提醒需要桌面端运行。删除任务或事件后可在 5 秒内撤销最近一次删除。
+- **专注**　选择 5、15、25、45 分钟或自定义 1–180 分钟。暂停时可以编辑本轮名称，继续后保留剩余时间。桌面迷你倒计时支持拖动和暂停，双击时间回到专注页。
+- **外观**　晨光白、云朵暖纸、薄雾丁香和极夜黑曜四套主题共用山景与折纸图形。支持透明度调节，动效跟随系统的减少动态效果偏好。
+- **本地数据**　在偏好设置中可打开数据目录，或将任务和随记导出为 Markdown 或 JSON。完整备份时请在退出应用后复制数据目录里的 `notes.json`、`routines.json` 和 `settings.json`。若发现损坏的 JSON，程序会先在同目录备份原始内容，文件名带 `.invalid-` 和时间戳。
+
+1.2.1 及更早版本无法读取含有每周提醒的 `routines.json`，如需降级请先备份数据。
+
+## 后台运行
+
+Windows 桌面浮标使用原生透明窗口绘制。点纸飞机展开主窗口，拖动可移动。角标显示今日待办数。提醒页、专注页和偏好设置的界面代码按需加载。离开专注页后表盘停止渲染，后台计时继续。
+
+主窗口收起后，轻笺会暂停界面刷新。连续隐藏约 5 分钟后，随记和其他编辑保存成功时，轻笺会保留当前日期、页面和输入草稿，并释放主窗口的 WebView。下次展开时重新创建窗口。后台计时、到点提醒和跨天待办角标继续运行。
+
+迷你倒计时和提醒浮卡首次需要时才创建。关闭后可以在几秒内快速重开，持续隐藏约 10 秒后会释放对应的窗口。隐藏倒计时浮窗不会暂停计时。退出轻笺会停止计时和提醒。
+
+[查看 1.2.0 和 1.2.1 的内存对照与测试条件](docs/memory-1.2.1.md)
+
+## 预览与测试
+
+`pnpm dev` 提供浏览器预览，使用独立的浏览器本地存储。托盘、全局快捷键、定时浮卡和独立桌面小窗需要运行 Tauri 版。
+
+```powershell
+pnpm test
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+pnpm build
+```
+
+如修改了 [应用图标源文件](src/assets/qingjian.svg)，运行 `pnpm tauri icon src/assets/qingjian.svg` 同步生成桌面资源。
+
+## 使用许可
+
+**源码公开，非商业用途免费。** 轻笺采用 [PolyForm Noncommercial License 1.0.0](LICENSE)。
+
+- 可在许可范围内免费使用、学习、修改和分享。分发时请附上许可证全文或其链接，并保留许可要求的声明。
+- 未经另行授权，不得以营利为目的销售软件或修改版、提供付费托管服务，或将轻笺集成到收费产品中。
+- 许可证对教育机构、慈善组织等另有规定，具体范围以 [许可原文](LICENSE) 为准。第三方依赖沿用各自的许可证。
