@@ -44,6 +44,10 @@ export async function apiSaveSettings(settings: AppSettings): Promise<AppSetting
   return invoke<AppSettings>("save_settings", { settings });
 }
 
+export function apiQuitApp(): Promise<void> {
+  return invoke<void>("quit_app");
+}
+
 export function apiGetAutostart(): Promise<boolean> {
   return invoke<boolean>("get_autostart");
 }

@@ -30,6 +30,7 @@ import {
   apiGetTimerState,
   apiHideMain,
   apiMainViewReady,
+  apiQuitApp,
   apiSaveNotes,
   apiSaveRoutines,
   apiSaveSettings,
@@ -212,6 +213,29 @@ export function MainApp({ initial }: { initial: Awaited<ReturnType<typeof loadMa
     if (memoTimerRef.current) void saveLatest();
   }, [saveLatest]);
 
+  const flushPendingWrites = useCallback(async () => {
+    if (memoTimerRef.current !== null || (!noteSavePending.current && pendingMemos.current.size)) {
+      void saveLatest();
+    }
+    // A new edit may start another write while these promises settle.
+    for (;;) {
+      const notesPending = noteSave.current;
+      const routinesPending = routineSave.current;
+      const [notesWritten, routinesWritten] = await Promise.all([
+        notesPending ?? true,
+        routinesPending ?? true,
+      ]);
+      if (notesPending === noteSave.current && routinesPending === routineSave.current) {
+        return notesWritten && routinesWritten && pendingMemos.current.size === 0;
+      }
+    }
+  }, [saveLatest]);
+
+  const handleQuit = async () => {
+    if (!(await flushPendingWrites())) throw new Error("有更改未保存，已取消退出");
+    await apiQuitApp();
+  };
+
   const hidePanel = useCallback(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     flushMemos();
@@ -322,30 +346,9 @@ export function MainApp({ initial }: { initial: Awaited<ReturnType<typeof loadMa
     const unRelease = onTauriEvent<number>(
       "qingjian://main-prepare-release",
       async (ticket) => {
-        if (
-          memoTimerRef.current !== null ||
-          (!noteSavePending.current && pendingMemos.current.size)
-        ) {
-          void saveLatest();
-        }
-        let notesWritten: boolean | undefined;
-        let routinesWritten: boolean | undefined;
-        // A new edit may start another write while these promises settle.
-        for (;;) {
-          const notesPending = noteSave.current;
-          const routinesPending = routineSave.current;
-          [notesWritten, routinesWritten] = await Promise.all([
-            notesPending ?? true,
-            routinesPending ?? true,
-          ]);
-          if (notesPending === noteSave.current && routinesPending === routineSave.current) break;
-        }
+        const saved = await flushPendingWrites();
         if (active) {
-          void finishMainRelease(
-            ticket,
-            notesWritten && routinesWritten && pendingMemos.current.size === 0,
-            todayKeyRef.current,
-          ).catch(console.error);
+          void finishMainRelease(ticket, saved, todayKeyRef.current).catch(console.error);
         }
       },
       registrations,
@@ -411,7 +414,7 @@ export function MainApp({ initial }: { initial: Awaited<ReturnType<typeof loadMa
       unTab();
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     };
-  }, [flushMemos, hidePanel, saveLatest, showPanel, selectTab]);
+  }, [flushMemos, flushPendingWrites, hidePanel, showPanel, selectTab]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1013,6 +1016,7 @@ export function MainApp({ initial }: { initial: Awaited<ReturnType<typeof loadMa
                   onUpdateSettings={handleUpdateSettings}
                   onSelectAnchor={handleSelectAnchor}
                   onUpdateShortcut={handleUpdateShortcut}
+                  onQuit={handleQuit}
                   onClose={closeDrawer}
                 />
               </Suspense>

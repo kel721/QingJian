@@ -29,9 +29,23 @@ use window_manager::{
     TIMER_LABEL,
 };
 
+const TRAY_ID: &str = "main-tray";
+
 struct TrayMenuHandles {
     pin_item: CheckMenuItem<tauri::Wry>,
     launcher_item: CheckMenuItem<tauri::Wry>,
+}
+
+fn sync_tray_visibility(app: &AppHandle, settings: &AppSettings) -> tauri::Result<()> {
+    // Building a tray registers a visible icon immediately. Only build on first
+    // use, then reuse its menu and event handlers for subsequent toggles.
+    let visible = settings.tray_visible();
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        tray.set_visible(visible)?;
+    } else if visible {
+        setup_tray(app, settings)?;
+    }
+    Ok(())
 }
 
 fn sync_tray_checks(app: &AppHandle, settings: &AppSettings) {
@@ -113,8 +127,12 @@ fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
 
 #[tauri::command]
 fn save_settings(app: AppHandle, mut settings: AppSettings) -> Result<AppSettings, String> {
+    let state = app.state::<RuntimeState>();
+    let tray_changed = state.0.lock().unwrap().settings.tray_visible() != settings.tray_visible();
+    if tray_changed {
+        sync_tray_visibility(&app, &settings).map_err(|e| format!("更新托盘图标失败: {e}"))?;
+    }
     let reposition = {
-        let state = app.state::<RuntimeState>();
         let mut rt = state.0.lock().unwrap();
         let current = &rt.settings;
         // Native moves, resizes and timer changes can precede the next webview update.
@@ -135,7 +153,14 @@ fn save_settings(app: AppHandle, mut settings: AppSettings) -> Result<AppSetting
             || settings.timer_widget_always_on_top != current.timer_widget_always_on_top;
         // Only the dedicated switch may change the OS login preference.
         settings.autostart = current.autostart;
-        storage::save_settings(&app, &settings)?;
+        if let Err(error) = storage::save_settings(&app, &settings) {
+            if tray_changed {
+                let previous = current.clone();
+                drop(rt);
+                let _ = sync_tray_visibility(&app, &previous);
+            }
+            return Err(error);
+        }
         rt.settings = settings.clone();
         reposition
     };
@@ -270,6 +295,13 @@ fn release_main_view(window: WebviewWindow, ticket: u32, session: Option<serde_j
 #[tauri::command]
 fn hide_main(app: AppHandle) {
     request_hide_main_window(&app);
+}
+
+#[tauri::command]
+fn quit_app(window: WebviewWindow) {
+    if window.label() == MAIN_LABEL {
+        window.app_handle().exit(0);
+    }
 }
 
 #[tauri::command]
@@ -732,7 +764,11 @@ fn setup_tray(app: &AppHandle, settings: &AppSettings) -> tauri::Result<()> {
     let launcher_item = CheckMenuItem::with_id(
         app,
         "launcher",
-        "显示角落小图标",
+        if cfg!(windows) {
+            "显示桌面浮标"
+        } else {
+            "显示角落小图标"
+        },
         true,
         settings.show_launcher,
         None::<&str>,
@@ -763,17 +799,12 @@ fn setup_tray(app: &AppHandle, settings: &AppSettings) -> tauri::Result<()> {
         ],
     )?;
 
-    app.manage(TrayMenuHandles {
-        pin_item,
-        launcher_item,
-    });
-
     let icon = app
         .default_window_icon()
         .cloned()
         .expect("missing default app icon");
 
-    TrayIconBuilder::with_id("main-tray")
+    TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
         .tooltip("轻笺 — 今日便签")
         .menu(&menu)
@@ -791,14 +822,12 @@ fn setup_tray(app: &AppHandle, settings: &AppSettings) -> tauri::Result<()> {
                 apply_settings_side_effects(app_handle, &updated);
             }
             "launcher" => {
-                let updated = {
-                    let state = app_handle.state::<RuntimeState>();
-                    let mut rt = state.0.lock().unwrap();
-                    rt.settings.show_launcher = !rt.settings.show_launcher;
-                    rt.settings.clone()
-                };
-                let _ = storage::save_settings(app_handle, &updated);
-                apply_settings_side_effects(app_handle, &updated);
+                let mut settings = get_settings(app_handle.state());
+                settings.show_launcher = !settings.show_launcher;
+                if let Err(error) = save_settings(app_handle.clone(), settings) {
+                    sync_tray_checks(app_handle, &get_settings(app_handle.state()));
+                    eprintln!("{error}");
+                }
             }
             "pos_tr" | "pos_br" | "pos_tl" | "pos_bl" | "pos_center" => {
                 let anchor = match event.id().as_ref() {
@@ -840,6 +869,10 @@ fn setup_tray(app: &AppHandle, settings: &AppSettings) -> tauri::Result<()> {
         })
         .build(app)?;
 
+    app.manage(TrayMenuHandles {
+        pin_item,
+        launcher_item,
+    });
     Ok(())
 }
 
@@ -885,7 +918,7 @@ pub fn run() {
                 eprintln!("无法创建原生浮标，将使用 WebView 浮标: {error}");
             }
 
-            setup_tray(&handle, &settings)?;
+            sync_tray_visibility(&handle, &settings)?;
             if let Err(error) = shortcut::register_shortcut(&handle, &initial_shortcut) {
                 eprintln!("无法启用全局快捷键: {error}");
             }
@@ -926,6 +959,7 @@ pub fn run() {
             main_view_ready,
             release_main_view,
             hide_main,
+            quit_app,
             finish_hide_main,
             toggle_pin,
             set_anchor,

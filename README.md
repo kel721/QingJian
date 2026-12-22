@@ -5,7 +5,7 @@
 <p align="center">Windows 和 macOS 桌面便签 · 今日清单 · 事件提醒 · 专注倒计时</p>
 <p align="center">数据保存在本机 · <a href="LICENSE">非商业用途免费</a></p>
 <p align="center">
-  <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.3/QingJian_1.5.3_x64-setup.exe">下载 Windows x64 版 v1.5.3（1.56 MiB）</a></strong>
+  <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.4/QingJian_1.5.4_x64-setup.exe">下载 Windows x64 版 v1.5.4（1.56 MiB）</a></strong>
   · <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.2/QingJian_1.5.2_macOS_universal.dmg">下载 Mac 通用版 v1.5.2（4.35 MiB）</a></strong>
   · <a href="https://github.com/kel721/QingJian/releases">版本说明与文件校验</a>
 </p>
@@ -37,9 +37,11 @@ Apple 芯片和 Intel Mac 使用同一个安装包，无需通过 Mac App Store 
 
 ### Windows x64
 
-运行 `QingJian_1.5.3_x64-setup.exe` 并按向导安装。若已安装旧版，请先从系统托盘退出轻笺。安装包未做代码签名，可在 [v1.5.3 发布页](https://github.com/kel721/QingJian/releases/tag/v1.5.3) 核对 SHA-256。
+运行 `QingJian_1.5.4_x64-setup.exe` 并按向导安装。升级前请先退出轻笺。使用 v1.5.3 及更早版本时，右键单击托盘图标，选择「退出轻笺」。安装包未做代码签名，可在 [v1.5.4 发布页](https://github.com/kel721/QingJian/releases/tag/v1.5.4) 核对 SHA-256。
 
-从 v1.5.3 起，Windows 版首次安装后默认在当前用户登录时自动启动，即使安装结束时没有立即运行轻笺也会生效。登录后轻笺在系统托盘运行，按原有设置显示桌面浮标。按 `Alt + Shift + N` 可展开主窗口。
+从 v1.5.3 起，Windows 版首次安装后默认在当前用户登录时自动启动，即使安装结束时没有立即运行轻笺也会生效。按 `Alt + Shift + N` 可展开主窗口。
+
+**v1.5.4 起**，Windows 版默认隐藏系统托盘图标，收起主窗口后显示桌面纸飞机。单击纸飞机即可展开轻笺。要恢复托盘图标，请在「偏好设置 → 唤起与驻留」中开启「显示系统托盘图标」。如果关闭「显示桌面浮标」，轻笺会暂时保留托盘图标，重新开启浮标后恢复原来的托盘设置。要完全退出，请点偏好设置底部的「退出轻笺」。
 
 升级会保留已有的开关设置，并重新登记已开启的启动项。要关闭自启动，请在「偏好设置 → 唤起与驻留」中关闭「开机自动启动」。如果在 Windows 任务管理器里禁用了轻笺，需要在「启动应用」中重新启用。
 
@@ -67,7 +69,7 @@ pnpm tauri build --target universal-apple-darwin
 
 ## 使用技巧
 
-- **唤起和收起**　单击桌面浮标，或用 Mac 菜单栏、Windows 系统托盘里的轻笺图标。点图钉固定常驻，按 `Esc` 收起。快捷键和停靠位置可在偏好设置中调整，Mac 上按 `⌘ ,` 可直接打开偏好设置。
+- **唤起和收起**　单击桌面浮标，或使用 Mac 菜单栏图标、已开启的 Windows 托盘图标。点图钉固定常驻，按 `Esc` 收起。快捷键和停靠位置可在偏好设置中调整，Mac 上按 `⌘ ,` 可直接打开偏好设置。
 - **今日**　输入任务后按 `Enter` 添加，`Shift + Enter` 换行。双击任务编辑，拖动序号排序，也可选中拖动按钮后用上下方向键调整。任务勾选后保留在原位。随记默认折叠，收起时可见首行。
 - **批量添加**　在空输入框粘贴多行清单，今日会逐行识别任务、单次事件和重复提醒。`- [x]` 标记的条目按已完成任务保存，不设置提醒。可在 5 秒内撤销整批添加。在历史日期补记时仅保存任务。
 - **历史记录**　按 `⌘ F`（Mac）或 `Ctrl + F`（Windows），或点右上角的历史记录图标，搜索全部日期的任务和随记。列表每次加载 30 天，向下滚动可继续查看。点「日历」可按年月查找，带圆点的日期存有记录。切换日期时分别保留尚未提交的任务草稿，退出应用后草稿清空。

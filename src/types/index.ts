@@ -17,6 +17,7 @@ export interface AppSettings {
   customY: number | null;
   shortcut: string;
   showLauncher: boolean;
+  showTrayIcon: boolean;
   pinned: boolean;
   pinAlwaysOnTop: boolean;
   theme: ThemeName;
@@ -108,6 +109,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   customY: null,
   shortcut: "Alt+Shift+N",
   showLauncher: true,
+  showTrayIcon: false,
   pinned: false,
   pinAlwaysOnTop: true,
   theme: "paper",

@@ -57,6 +57,8 @@ pub struct AppSettings {
     #[serde(default = "default_true")]
     pub show_launcher: bool,
     #[serde(default)]
+    pub show_tray_icon: bool,
+    #[serde(default)]
     pub pinned: bool,
     #[serde(default = "default_true")]
     pub pin_always_on_top: bool,
@@ -116,6 +118,7 @@ impl Default for AppSettings {
             launcher_y: None,
             shortcut: default_shortcut(),
             show_launcher: true,
+            show_tray_icon: false,
             pinned: false,
             pin_always_on_top: true,
             theme: ThemeName::Paper,
@@ -128,6 +131,13 @@ impl Default for AppSettings {
             timer_widget_y: None,
             timer_default_minutes: default_timer_minutes(),
         }
+    }
+}
+
+impl AppSettings {
+    pub fn tray_visible(&self) -> bool {
+        // Keep a clickable entry point even if the global shortcut is taken.
+        !cfg!(windows) || self.show_tray_icon || !self.show_launcher
     }
 }
 
@@ -268,4 +278,34 @@ pub struct TimerSnapshot {
     pub finished: bool,
     pub label: String,
     pub widget_enabled: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fresh_and_legacy_settings_keep_the_launcher_and_platform_tray_default() {
+        let legacy = serde_json::from_str(r#"{"showLauncher":true,"autostart":true}"#).unwrap();
+        for settings in [AppSettings::default(), legacy] {
+            assert!(settings.show_launcher);
+            assert_eq!(settings.tray_visible(), !cfg!(windows));
+        }
+    }
+
+    #[test]
+    fn hiding_the_launcher_keeps_a_tray_without_changing_the_saved_choice() {
+        let mut settings: AppSettings = serde_json::from_str(r#"{"showLauncher":false}"#).unwrap();
+        assert!(settings.tray_visible());
+        assert!(!settings.show_tray_icon);
+        settings.show_launcher = true;
+        assert_eq!(settings.tray_visible(), !cfg!(windows));
+
+        settings.show_tray_icon = true;
+        let saved = serde_json::to_value(settings).unwrap();
+        assert_eq!(saved["showTrayIcon"], true);
+        assert!(serde_json::from_value::<AppSettings>(saved)
+            .unwrap()
+            .tray_visible());
+    }
 }

@@ -1,6 +1,6 @@
 ; Tauri includes this file before defining PRODUCTNAME and BUNDLEID.
-LangString QingJianWelcome 2052 "欢迎安装轻笺。$\r$\n$\r$\n首次安装后，轻笺会在你登录 Windows 时自动在后台运行。你可以在轻笺的「偏好设置」中关闭开机自动启动。升级时会保留原有选择。"
-LangString QingJianWelcome 1033 "Welcome to QingJian Setup.$\r$\n$\r$\nNew installations start in the background when you sign in to Windows. You can turn this off in Preferences. Upgrades keep your previous choice."
+LangString QingJianWelcome 2052 "欢迎安装轻笺。$\r$\n$\r$\n首次安装后，轻笺默认随 Windows 登录自动启动，显示桌面纸飞机，隐藏系统托盘图标。单击纸飞机即可展开轻笺。$\r$\n$\r$\n你可以在「偏好设置」中更改这些选项或退出轻笺。升级时会保留原有设置。"
+LangString QingJianWelcome 1033 "Welcome to QingJian Setup.$\r$\n$\r$\nNew installations start at sign-in with a floating paper plane and no tray icon. Click the plane to open QingJian.$\r$\n$\r$\nUse Preferences to change these options or quit. Upgrades keep your settings."
 !define MUI_WELCOMEPAGE_TEXT "$(QingJianWelcome)"
 
 LangString QingJianStartupError 2052 "轻笺已安装，但未能确认开机自动启动设置。请打开轻笺的「偏好设置」检查。"

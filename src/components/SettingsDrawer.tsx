@@ -7,6 +7,7 @@ import {
   Download,
   FolderOpen,
   Keyboard,
+  Power,
   RotateCcw,
   Volume2,
   VolumeX,
@@ -36,6 +37,7 @@ interface SettingsDrawerProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onSelectAnchor: (anchor: AnchorPosition) => Promise<void>;
   onUpdateShortcut: (shortcut: string) => Promise<string | null>;
+  onQuit: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -50,6 +52,9 @@ const THEME_OPTIONS: {
 ];
 
 const defaultShortcut = DEFAULT_SETTINGS.shortcut;
+const isWindows =
+  typeof navigator !== "undefined" &&
+  (/^Win/i.test(navigator.platform) || /Windows NT/i.test(navigator.userAgent));
 
 function keyEventToShortcut(e: KeyboardEvent): string | null {
   const mods: string[] = [];
@@ -93,9 +98,11 @@ export function SettingsDrawer({
   onUpdateSettings,
   onSelectAnchor,
   onUpdateShortcut,
+  onQuit,
   onClose,
 }: SettingsDrawerProps) {
   const [recording, setRecording] = useState(false);
+  const [quitting, setQuitting] = useState(false);
   const [shortcutError, setShortcutError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -106,6 +113,16 @@ export function SettingsDrawer({
     setToast(msg);
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 2000);
+  };
+
+  const handleQuit = async () => {
+    setQuitting(true);
+    try {
+      await onQuit();
+    } catch (error) {
+      setQuitting(false);
+      showToast(error instanceof Error ? error.message : "退出失败，请重试");
+    }
   };
 
   useEffect(() => {
@@ -485,15 +502,28 @@ export function SettingsDrawer({
 
           <div className="flex flex-col gap-2.5 mt-2">
             <ToggleRow
-              label="显示角落迷你图标"
+              label={isWindows ? "显示桌面浮标" : "显示角落迷你图标"}
               desc={
                 isMac
                   ? "也可点击菜单栏的轻笺图标，选择显示或隐藏"
-                  : "单击图标即可展开，点外部自动缩回"
+                  : "收起主窗口后显示纸飞机，单击即可展开"
               }
               checked={settings.showLauncher}
               onChange={(v) => void onUpdateSettings({ showLauncher: v })}
             />
+            {isWindows && (
+              <ToggleRow
+                label="显示系统托盘图标"
+                desc={
+                  settings.showLauncher
+                    ? "关闭后仍可用桌面浮标或快捷键唤起轻笺"
+                    : "桌面浮标已关闭，保留托盘图标方便唤起轻笺"
+                }
+                checked={settings.showTrayIcon || !settings.showLauncher}
+                disabled={!settings.showLauncher}
+                onChange={(v) => void onUpdateSettings({ showTrayIcon: v })}
+              />
+            )}
             <ToggleRow
               label="固定常驻时保持置顶"
               desc="关闭后，钉住状态下可被其他软件遮挡"
@@ -548,6 +578,22 @@ export function SettingsDrawer({
               导出仅含任务和随记。要备份提醒和设置，请打开数据目录，退出轻笺后复制其中的三个 JSON 文件。
             </p>
         </section>
+
+        {isWindows && isTauriRuntime() && (
+          <div className="flex shrink-0 items-center justify-between gap-2 px-1">
+            <span className="text-[11.5px] text-[var(--text-muted)]">退出后将停止提醒和计时</span>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              disabled={quitting}
+              onClick={() => void handleQuit()}
+              className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)] disabled:opacity-50"
+            >
+              <Power size={14} />
+              {quitting ? "正在退出…" : "退出轻笺"}
+            </motion.button>
+          </div>
+        )}
       </div>
     </motion.div>
   );
@@ -687,7 +733,7 @@ function ToggleRow({
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className="relative w-9 h-5 rounded-full transition-colors duration-200 cursor-pointer shrink-0"
+        className="relative w-9 h-5 rounded-full transition-colors duration-200 cursor-pointer shrink-0 disabled:opacity-50"
         style={{
           backgroundColor: checked ? "var(--accent)" : "var(--border-strong)",
         }}
