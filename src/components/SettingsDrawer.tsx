@@ -16,8 +16,10 @@ import { formatShortcut, isMac } from "../lib/shortcuts";
 import { sound } from "../lib/sound";
 import {
   apiExportFile,
+  apiGetAutostart,
   isTauriRuntime,
   apiOpenDataDir,
+  apiSetAutostart,
   apiSetShortcutRecording,
 } from "../lib/tauri";
 import {
@@ -504,11 +506,9 @@ export function SettingsDrawer({
               checked={settings.timerWidgetAlwaysOnTop}
               onChange={(v) => void onUpdateSettings({ timerWidgetAlwaysOnTop: v })}
             />
-            <ToggleRow
-              label={isMac ? "登录时自动启动" : "开机自动启动"}
-              desc={isMac ? "登录 Mac 后自动启动轻笺" : "登录 Windows 后自动静默驻留"}
-              checked={settings.autostart}
-              onChange={(v) => void onUpdateSettings({ autostart: v })}
+            <AutostartRow
+              preference={settings.autostart}
+              onPreviewChange={(v) => void onUpdateSettings({ autostart: v })}
             />
           </div>
         </section>
@@ -582,17 +582,88 @@ function AnchorDot({
   );
 }
 
+function AutostartRow({
+  preference,
+  onPreviewChange,
+}: {
+  preference: boolean;
+  onPreviewChange: (value: boolean) => void;
+}) {
+  const desktop = isTauriRuntime();
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!desktop || saving) return;
+    let active = true;
+    const refresh = () => {
+      void apiGetAutostart().then(
+        (value) => {
+          if (active) setEnabled(value);
+        },
+        () => {
+          if (!active) return;
+          setEnabled(null);
+          setError("无法读取系统启动项，请检查系统设置");
+        },
+      );
+    };
+    const onFocus = () => {
+      setError("");
+      refresh();
+    };
+    refresh();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [desktop, saving]);
+
+  async function change(value: boolean) {
+    if (!desktop) return onPreviewChange(value);
+    setSaving(true);
+    setError("");
+    try {
+      await apiSetAutostart(value);
+      setEnabled(value);
+    } catch (e) {
+      setError(typeof e === "string" ? e : "自动启动设置失败，请检查系统设置");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const description = isMac
+    ? "登录 Mac 后自动启动轻笺"
+    : desktop && preference && enabled === false
+      ? "Windows 启动项未生效，可重新开启"
+      : "登录 Windows 后自动静默驻留";
+  return (
+    <ToggleRow
+      label={isMac ? "登录时自动启动" : "开机自动启动"}
+      desc={error || description}
+      checked={desktop ? enabled === true : preference}
+      disabled={saving || (desktop && enabled === null)}
+      onChange={(v) => void change(v)}
+    />
+  );
+}
+
 function ToggleRow({
   label,
   desc,
   icon,
   checked,
+  disabled,
   onChange,
 }: {
   label: string;
   desc: string;
   icon?: React.ReactNode;
   checked: boolean;
+  disabled?: boolean;
   onChange: (value: boolean) => void;
 }) {
   return (
@@ -614,6 +685,7 @@ function ToggleRow({
         role="switch"
         aria-label={label}
         aria-checked={checked}
+        disabled={disabled}
         onClick={() => onChange(!checked)}
         className="relative w-9 h-5 rounded-full transition-colors duration-200 cursor-pointer shrink-0"
         style={{

@@ -3,11 +3,11 @@
 </p>
 <h1 align="center">轻笺 · QingJian</h1>
 <p align="center">Windows 和 macOS 桌面便签 · 今日清单 · 事件提醒 · 专注倒计时</p>
-<p align="center">v1.5.2 · 数据保存在本机 · <a href="LICENSE">非商业用途免费</a></p>
+<p align="center">数据保存在本机 · <a href="LICENSE">非商业用途免费</a></p>
 <p align="center">
-  <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.2/QingJian_1.5.2_macOS_universal.dmg">下载 Mac 通用版（4.35 MiB）</a></strong>
-  · <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.2/QingJian_1.5.2_x64-setup.exe">下载 Windows x64 版（1.56 MiB）</a></strong>
-  · <a href="https://github.com/kel721/QingJian/releases/tag/v1.5.2">版本说明与文件校验</a>
+  <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.3/QingJian_1.5.3_x64-setup.exe">下载 Windows x64 版 v1.5.3（1.56 MiB）</a></strong>
+  · <strong><a href="https://github.com/kel721/QingJian/releases/download/v1.5.2/QingJian_1.5.2_macOS_universal.dmg">下载 Mac 通用版 v1.5.2（4.35 MiB）</a></strong>
+  · <a href="https://github.com/kel721/QingJian/releases">版本说明与文件校验</a>
 </p>
 
 在 Mac 上按 `⌥ ⇧ N`，在 Windows 上按 `Alt + Shift + N` 唤起轻笺。输入「明天下午三点去看展」，回车即可创建提醒。按 `Esc` 收起后，桌面上的纸飞机会显示今天还有几件事没做完。无需注册账号。
@@ -37,7 +37,11 @@ Apple 芯片和 Intel Mac 使用同一个安装包，无需通过 Mac App Store 
 
 ### Windows x64
 
-运行 `QingJian_1.5.2_x64-setup.exe` 并按向导安装。若已安装旧版，请先从系统托盘退出轻笺。安装包未做代码签名，可在 [v1.5.2 发布页](https://github.com/kel721/QingJian/releases/tag/v1.5.2) 核对 SHA-256。
+运行 `QingJian_1.5.3_x64-setup.exe` 并按向导安装。若已安装旧版，请先从系统托盘退出轻笺。安装包未做代码签名，可在 [v1.5.3 发布页](https://github.com/kel721/QingJian/releases/tag/v1.5.3) 核对 SHA-256。
+
+从 v1.5.3 起，Windows 版首次安装后默认在当前用户登录时自动启动，即使安装结束时没有立即运行轻笺也会生效。登录后轻笺在系统托盘运行，按原有设置显示桌面浮标。按 `Alt + Shift + N` 可展开主窗口。
+
+升级会保留已有的开关设置，并重新登记已开启的启动项。要关闭自启动，请在「偏好设置 → 唤起与驻留」中关闭「开机自动启动」。如果在 Windows 任务管理器里禁用了轻笺，需要在「启动应用」中重新启用。
 
 ## 从源码运行
 

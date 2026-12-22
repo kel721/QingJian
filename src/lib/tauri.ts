@@ -44,6 +44,14 @@ export async function apiSaveSettings(settings: AppSettings): Promise<AppSetting
   return invoke<AppSettings>("save_settings", { settings });
 }
 
+export function apiGetAutostart(): Promise<boolean> {
+  return invoke<boolean>("get_autostart");
+}
+
+export function apiSetAutostart(enabled: boolean): Promise<void> {
+  return invoke<void>("set_autostart", { enabled });
+}
+
 export async function apiUpdateShortcut(newShortcut: string): Promise<AppSettings> {
   if (!isTauriRuntime()) {
     const cur = await apiGetSettings();

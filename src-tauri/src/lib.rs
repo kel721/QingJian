@@ -6,6 +6,8 @@ mod scheduler;
 mod shortcut;
 mod storage;
 mod window_manager;
+#[cfg(windows)]
+mod windows_autostart;
 
 use chrono::Local;
 use main_window::{
@@ -18,6 +20,7 @@ use std::time::{Duration, Instant};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindow, WindowEvent};
+#[cfg(not(windows))]
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 use window_manager::{
@@ -67,6 +70,47 @@ fn get_settings(state: tauri::State<RuntimeState>) -> AppSettings {
     state.0.lock().unwrap().settings.clone()
 }
 
+// The saved preference survives reinstalls. The switch also needs to reflect
+// missing, moved or disabled Windows startup entries independently of it.
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> Result<bool, String> {
+    #[cfg(windows)]
+    return windows_autostart::enabled(&app);
+    #[cfg(not(windows))]
+    Ok(app
+        .state::<RuntimeState>()
+        .0
+        .lock()
+        .unwrap()
+        .settings
+        .autostart)
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let updated = {
+        let state = app.state::<RuntimeState>();
+        let mut rt = state.0.lock().unwrap();
+        #[cfg(windows)]
+        windows_autostart::set_enabled(&app, enabled)?;
+        #[cfg(not(windows))]
+        {
+            let launch = app.autolaunch();
+            if enabled {
+                launch.enable()
+            } else {
+                launch.disable()
+            }
+            .map_err(|e| e.to_string())?;
+        }
+        rt.settings.autostart = enabled;
+        storage::save_settings(&app, &rt.settings)?;
+        rt.settings.clone()
+    };
+    broadcast_settings(&app, &updated);
+    Ok(())
+}
+
 #[tauri::command]
 fn save_settings(app: AppHandle, mut settings: AppSettings) -> Result<AppSettings, String> {
     let reposition = {
@@ -89,15 +133,8 @@ fn save_settings(app: AppHandle, mut settings: AppSettings) -> Result<AppSetting
             || settings.show_launcher != current.show_launcher
             || settings.pin_always_on_top != current.pin_always_on_top
             || settings.timer_widget_always_on_top != current.timer_widget_always_on_top;
-        if settings.autostart != current.autostart {
-            let launch = app.autolaunch();
-            let result = if settings.autostart {
-                launch.enable()
-            } else {
-                launch.disable()
-            };
-            result.map_err(|e| e.to_string())?;
-        }
+        // Only the dedicated switch may change the OS login preference.
+        settings.autostart = current.autostart;
         storage::save_settings(&app, &settings)?;
         rt.settings = settings.clone();
         reposition
@@ -808,8 +845,15 @@ fn setup_tray(app: &AppHandle, settings: &AppSettings) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    windows_autostart::check_installer_args();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            #[cfg(windows)]
+            if _args.iter().any(|arg| arg == windows_autostart::LOGIN_ARG) {
+                return;
+            }
             show_main_window(app);
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -822,6 +866,12 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let settings = storage::load_settings(&handle)?;
+            #[cfg(windows)]
+            let settings = AppSettings {
+                autostart: settings.autostart
+                    || windows_autostart::enabled(&handle).unwrap_or(false),
+                ..settings
+            };
             let notes = storage::load_notes(&handle)?;
             let routines = storage::load_routines(&handle)?;
             let initial_shortcut = settings.shortcut.clone();
@@ -844,6 +894,10 @@ pub fn run() {
             scheduler::start_background_scheduler(handle.clone());
 
             sync_launcher_visibility(&handle);
+            #[cfg(windows)]
+            if std::env::args_os().any(|arg| arg == windows_autostart::LOGIN_ARG) {
+                return Ok(());
+            }
             show_main_window(&handle);
 
             Ok(())
@@ -856,6 +910,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             save_settings,
+            get_autostart,
+            set_autostart,
             update_shortcut,
             set_shortcut_recording,
             get_notes,
